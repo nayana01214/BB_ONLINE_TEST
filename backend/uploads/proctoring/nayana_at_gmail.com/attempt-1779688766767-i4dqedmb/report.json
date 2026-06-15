@@ -1,0 +1,110 @@
+{
+  "name": "Nayana N",
+  "email": "nayana@gmail.com",
+  "attemptId": "attempt-1779688766767-i4dqedmb",
+  "candidateId": "AIML011",
+  "tabSwitchCount": 3,
+  "snapshotCount": 17,
+  "hasVideo": false,
+  "videoFile": "",
+  "cameraEnabled": true,
+  "events": [
+    {
+      "type": "camera_enabled",
+      "time": "2026-05-25T11:29:29.453424",
+      "detail": "Camera started"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:29:39.592570",
+      "detail": "Fullscreen Exited"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T11:29:41.475861",
+      "detail": "Tab Switching Detected"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T11:29:52.842917",
+      "detail": "Tab Switching Detected"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T11:29:59.561589",
+      "detail": "Tab Switching Detected"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:31:35.578973",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:31:36.578824",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:31:39.583576",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:31:40.569781",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:31:43.579261",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:31:44.579804",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:31:47.579985",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:31:48.574214",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:31:51.595182",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:31:52.582951",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:31:55.571640",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:31:56.578095",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:31:59.585371",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:32:00.571909",
+      "detail": "Face Not Visible"
+    }
+  ],
+  "startedAt": "2026-05-25T11:29:29.453407",
+  "endedAt": null
+}

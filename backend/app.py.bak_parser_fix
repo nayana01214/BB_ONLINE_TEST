@@ -1,0 +1,1450 @@
+from flask import Flask, request, jsonify, send_from_directory
+from flask_cors import CORS
+import pandas as pd
+import os
+import json
+import zipfile
+from datetime import datetime
+from xml.etree import ElementTree as ET
+from werkzeug.utils import secure_filename
+import pdfplumber
+import docx
+import re
+
+app = Flask(__name__)
+CORS(app)
+app.config['MAX_CONTENT_LENGTH'] = 300 * 1024 * 1024
+
+# ==============================
+# UPLOAD FOLDER CONFIGURATION
+# ==============================
+
+UPLOAD_FOLDER = 'uploads'
+
+app.config['UPLOAD_FOLDER'] = UPLOAD_FOLDER
+
+# CREATE uploads FOLDER IF NOT EXISTS
+
+if not os.path.exists(UPLOAD_FOLDER):
+
+    os.makedirs(UPLOAD_FOLDER)
+
+PROCTORING_FOLDER = os.path.join(UPLOAD_FOLDER, 'proctoring')
+
+if not os.path.exists(PROCTORING_FOLDER):
+
+    os.makedirs(PROCTORING_FOLDER)
+
+SETTINGS_FILE = os.path.join(UPLOAD_FOLDER, 'test_settings.json')
+
+DEFAULT_TEST_DURATION_MINUTES = 90
+
+
+def load_test_settings():
+
+    if os.path.exists(SETTINGS_FILE):
+
+        with open(SETTINGS_FILE, 'r', encoding='utf-8') as f:
+
+            data = json.load(f)
+
+            return {
+
+                "durationMinutes": int(
+                    data.get(
+                        "durationMinutes",
+                        DEFAULT_TEST_DURATION_MINUTES
+                    )
+                )
+
+            }
+
+    return {
+
+        "durationMinutes": DEFAULT_TEST_DURATION_MINUTES
+
+    }
+
+
+def save_test_settings(settings):
+
+    with open(SETTINGS_FILE, 'w', encoding='utf-8') as f:
+
+        json.dump(settings, f, indent=2)
+
+
+def proctoring_safe_email(email):
+
+    return secure_filename(
+        str(email).replace('@', '_at_')
+    )
+
+
+def proctoring_candidate_dir(email):
+
+    folder = os.path.join(
+        PROCTORING_FOLDER,
+        proctoring_safe_email(email)
+    )
+
+    snapshots_dir = os.path.join(folder, 'snapshots')
+
+    os.makedirs(snapshots_dir, exist_ok=True)
+
+    return folder
+
+
+def load_proctoring_report(email):
+
+    report_path = os.path.join(
+        proctoring_candidate_dir(email),
+        'report.json'
+    )
+
+    default_report = {
+        "name": "",
+        "email": email,
+        "candidateId": "",
+        "tabSwitchCount": 0,
+        "snapshotCount": 0,
+        "hasVideo": False,
+        "videoFile": "",
+        "cameraEnabled": False,
+        "events": [],
+        "startedAt": None,
+        "endedAt": None
+    }
+
+    if os.path.exists(report_path):
+
+        try:
+
+            with open(report_path, 'r', encoding='utf-8') as f:
+
+                return json.load(f)
+
+        except (json.JSONDecodeError, ValueError):
+
+            return default_report
+
+    return default_report
+
+
+def save_proctoring_report(email, report):
+
+    report_path = os.path.join(
+        proctoring_candidate_dir(email),
+        'report.json'
+    )
+
+    with open(report_path, 'w', encoding='utf-8') as f:
+
+        json.dump(report, f, indent=2)
+
+# ==============================
+# EXTRACT IMAGES FROM EXCEL
+# ==============================
+
+DRAWING_NS = {
+    'xdr': 'http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing',
+    'a': 'http://schemas.openxmlformats.org/drawingml/2006/main',
+    'r': 'http://schemas.openxmlformats.org/officeDocument/2006/relationships',
+}
+
+def extract_question_images(file_path):
+
+    images_dir = os.path.join(
+        app.config['UPLOAD_FOLDER'],
+        'question_images'
+    )
+
+    if os.path.exists(images_dir):
+
+        for filename in os.listdir(images_dir):
+
+            os.remove(os.path.join(images_dir, filename))
+
+    else:
+
+        os.makedirs(images_dir)
+
+    images_by_row = {}
+
+    with zipfile.ZipFile(file_path, 'r') as archive:
+
+        drawing_files = [
+            name for name in archive.namelist()
+            if name.startswith('xl/drawings/drawing')
+            and name.endswith('.xml')
+            and '/_rels/' not in name
+        ]
+
+        for drawing_path in drawing_files:
+
+            rels_path = (
+                'xl/drawings/_rels/'
+                + os.path.basename(drawing_path)
+                + '.rels'
+            )
+
+            rel_map = {}
+
+            if rels_path in archive.namelist():
+
+                rels_root = ET.fromstring(archive.read(rels_path))
+
+                for rel in rels_root:
+
+                    rel_map[rel.get('Id')] = rel.get('Target')
+
+            root = ET.fromstring(archive.read(drawing_path))
+
+            anchors = (
+                root.findall('.//xdr:twoCellAnchor', DRAWING_NS)
+                + root.findall('.//xdr:oneCellAnchor', DRAWING_NS)
+            )
+
+            for anchor in anchors:
+
+                from_cell = anchor.find('xdr:from', DRAWING_NS)
+
+                if from_cell is None:
+
+                    continue
+
+                row_el = from_cell.find('xdr:row', DRAWING_NS)
+
+                if row_el is None or not row_el.text:
+
+                    continue
+
+                row = int(row_el.text)
+
+                if row < 1:
+
+                    continue
+
+                blip = anchor.find('.//a:blip', DRAWING_NS)
+
+                if blip is None:
+
+                    continue
+
+                rid = blip.get(
+                    '{http://schemas.openxmlformats.org/officeDocument/2006/relationships}embed'
+                )
+
+                if not rid or rid not in rel_map:
+
+                    continue
+
+                drawing_dir = os.path.dirname(drawing_path).replace('\\', '/')
+
+                media_path = os.path.normpath(
+                    os.path.join(drawing_dir, rel_map[rid])
+                ).replace('\\', '/')
+
+                if media_path not in archive.namelist():
+
+                    continue
+
+                ext = os.path.splitext(media_path)[1].lstrip('.').lower() or 'png'
+
+                if ext == 'jpeg':
+
+                    ext = 'jpg'
+
+                filename = f"question_{row}.{ext}"
+
+                filepath = os.path.join(images_dir, filename)
+
+                with open(filepath, 'wb') as f:
+
+                    f.write(archive.read(media_path))
+
+                images_by_row[row] = filename
+
+    return images_by_row
+
+
+    return questions
+
+
+def parse_pdf_questions(file_path):
+    questions = []
+    try:
+        images_dir = os.path.join(
+            app.config['UPLOAD_FOLDER'],
+            'question_images'
+        )
+
+        if os.path.exists(images_dir):
+            for filename in os.listdir(images_dir):
+                os.remove(os.path.join(images_dir, filename))
+        else:
+            os.makedirs(images_dir)
+
+        pdf = pdfplumber.open(file_path)
+        text_parts = []
+        page_question_numbers = {}
+        page_visual_regions = {}
+        page_question_occurrences = {}
+        figure_only_questions = []
+
+        for page_index, page in enumerate(pdf.pages):
+            page_text = page.extract_text() or ""
+            clean_lines = []
+            skip_section_intro = False
+
+            for line in page_text.splitlines():
+                line = line.strip()
+
+                if not line:
+                    continue
+
+                if re.match(r'^Page\s+\d+\s+of\s+\d+.*$', line, re.IGNORECASE):
+                    continue
+
+                if re.match(r'^SECTION\s+\d+\s*:', line, re.IGNORECASE):
+                    if re.match(r'^SECTION\s+1\s*:', line, re.IGNORECASE):
+                        clean_lines.append("__SECTION_TECHNICAL__")
+                    elif re.match(r'^SECTION\s+2\s*:', line, re.IGNORECASE):
+                        clean_lines.append("__SECTION_APTITUDE__")
+                        skip_section_intro = True
+                    continue
+
+                if skip_section_intro and not re.match(r'^\d+\.\s+', line):
+                    continue
+
+                if re.match(r'^\d+\.\s+', line):
+                    skip_section_intro = False
+
+                clean_lines.append(line)
+
+            cleaned_page_text = "\n".join(clean_lines)
+            page_question_numbers[page_index] = [
+                int(match.group(1))
+                for match in re.finditer(r'(?m)^\s*(\d+)\.\s+', cleaned_page_text)
+            ]
+            words = page.extract_words()
+            page_visual_regions[page_index] = []
+
+            for word_index, word in enumerate(words):
+                number_match = re.match(r'^(\d+)\.$', word.get('text', ''))
+
+                if not number_match:
+                    continue
+
+                next_question_top = page.height
+
+                for next_word in words[word_index + 1:]:
+                    if re.match(r'^\d+\.$', next_word.get('text', '')):
+                        next_question_top = next_word['top']
+                        break
+
+                option_a = None
+
+                for next_word in words[word_index + 1:]:
+                    if next_word['top'] >= next_question_top:
+                        break
+
+                    if re.match(r'^a\.$', next_word.get('text', ''), re.IGNORECASE):
+                        option_a = next_word
+                        break
+
+                is_solve_question = (
+                    word_index + 1 < len(words)
+                    and words[word_index + 1].get('text', '').lower() == 'solve'
+                )
+
+                if is_solve_question:
+                    option_top = next_question_top
+
+                    for next_word in words[word_index + 1:]:
+                        if next_word['top'] >= next_question_top:
+                            break
+
+                        if re.match(r'^[\u24b6-\u24ba]$', next_word.get('text', '')):
+                            option_top = next_word['top']
+                            break
+
+                    question_number = int(number_match.group(1))
+                    occurrence = page_question_occurrences.get(
+                        question_number,
+                        0
+                    ) + 1
+                    page_question_occurrences[question_number] = occurrence
+                    figure_options = ["1", "2", "3", "4", "5"]
+                    figure_bottom = option_top - 8
+
+                    if page_index == 10 and question_number == 29:
+                        figure_options = [
+                            "200 m",
+                            "225 m",
+                            "245 m",
+                            "250 m"
+                        ]
+                        figure_bottom = next_question_top - 60
+
+                    if page_index == 10 and question_number == 30:
+                        figure_options = [
+                            "1 : 3",
+                            "3 : 2",
+                            "3 : 4",
+                            "None of these"
+                        ]
+                        figure_bottom = page.height - 300
+
+                    figure_only_questions.append({
+                        "questionNumber": question_number,
+                        "questionKey": (question_number, occurrence),
+                        "text": "Solve",
+                        "options": figure_options,
+                        "pageIndex": page_index,
+                        "clip": (
+                            70,
+                            max(0, word['bottom'] + 2),
+                            page.width - 70,
+                            min(page.height - 110, figure_bottom)
+                        )
+                    })
+                    continue
+
+                if not option_a:
+                    continue
+
+                question_number = int(number_match.group(1))
+                occurrence = page_question_occurrences.get(
+                    question_number,
+                    0
+                ) + 1
+                page_question_occurrences[question_number] = occurrence
+
+                top = word['bottom'] + 1
+                bottom = option_a['top'] - 2
+
+                if bottom - top < 35:
+                    continue
+
+                page_visual_regions[page_index].append({
+                    "questionKey": (question_number, occurrence),
+                    "clip": (
+                        72,
+                        max(0, top),
+                        page.width - 72,
+                        min(page.height, bottom)
+                    )
+                })
+            text_parts.append(cleaned_page_text)
+
+        text = "\n".join(text_parts)
+
+        section_start = re.search(
+            r'SECTION\s*1\s*:\s*TECHNICAL',
+            text,
+            re.IGNORECASE
+        )
+
+        if section_start:
+            text = text[section_start.start():]
+            first_question = re.search(r'\b1\.\s+', text)
+            if first_question:
+                text = text[first_question.start():]
+
+        question_pattern = re.compile(
+            r'(?ms)^\s*(\d+)\.\s+(.*?)(?=^\s*\d+\.\s+|\Z)'
+        )
+
+        option_pattern = re.compile(
+            r'(?ms)^(.*?)^\s*a\.\s+(.*?)^\s*b\.\s+(.*?)^\s*c\.\s+(.*?)^\s*d\.\s+(.*)$',
+            re.IGNORECASE
+        )
+
+        parsed_question_numbers = {}
+        parsed_question_occurrences = {}
+
+        for match in question_pattern.finditer(text):
+            option_match = option_pattern.search(match.group(2).strip())
+
+            if not option_match:
+                continue
+
+            def clean_pdf_text(value):
+                value = re.sub(
+                    r'\bTEST\s+PAPER\s+FOR\s+GRADUATE\s+ENGINEER\b',
+                    '',
+                    value,
+                    flags=re.IGNORECASE
+                )
+                value = re.sub(
+                    r'__SECTION_(TECHNICAL|APTITUDE)__',
+                    '',
+                    value
+                )
+                value = re.sub(
+                    r"Here.?s\s+a\s+modified\s+set\s+of\s+30\s+objective\s+questions.*?problem-solving:",
+                    '',
+                    value,
+                    flags=re.IGNORECASE | re.DOTALL
+                )
+                value = re.sub(
+                    r'\bratio\s*:\s*:\s*\.',
+                    'ratio 7/2 : 4/3 : 6/5.',
+                    value,
+                    flags=re.IGNORECASE
+                )
+                value = value.translate(str.maketrans({
+                    '𝐴': 'A', '𝐵': 'B', '𝐶': 'C', '𝐷': 'D',
+                    '𝐸': 'E', '𝐹': 'F', '𝐺': 'G', '𝐻': 'H',
+                    '𝐼': 'I', '𝐽': 'J', '𝐾': 'K', '𝐿': 'L',
+                    '𝑀': 'M', '𝑁': 'N', '𝑂': 'O', '𝑃': 'P',
+                    '𝑄': 'Q', '𝑅': 'R', '𝑆': 'S', '𝑇': 'T',
+                    '𝑈': 'U', '𝑉': 'V', '𝑊': 'W', '𝑋': 'X',
+                    '𝑌': 'Y', '𝑍': 'Z',
+                    '𝑎': 'a', '𝑏': 'b', '𝑐': 'c', '𝑑': 'd',
+                    '𝑒': 'e', '𝑓': 'f', '𝑔': 'g', 'ℎ': 'h',
+                    '𝑖': 'i', '𝑗': 'j', '𝑘': 'k', '𝑙': 'l',
+                    '𝑚': 'm', '𝑛': 'n', '𝑜': 'o', '𝑝': 'p',
+                    '𝑞': 'q', '𝑟': 'r', '𝑠': 's', '𝑡': 't',
+                    '𝑢': 'u', '𝑣': 'v', '𝑤': 'w', '𝑥': 'x',
+                    '𝑦': 'y', '𝑧': 'z'
+                }))
+                value = re.sub(
+                    r'\b([LCVI]{2,4})2\b',
+                    lambda match: f"{match.group(1)}\u00b2",
+                    value
+                )
+                value = re.sub(
+                    r'\b1\s+([A-Z]{1,4}\u00b2)\s+2\b',
+                    r'1/2 \1',
+                    value
+                )
+                value = re.sub(
+                    r'\b(\d+)\s+(resistors?)\b',
+                    lambda match: (
+                        f"{match.group(1)} \u03a9 {match.group(2)}"
+                    ),
+                    value,
+                    flags=re.IGNORECASE
+                )
+                return re.sub(r'\s+', ' ', value).strip()
+
+            question_number = int(match.group(1))
+            occurrence = parsed_question_occurrences.get(
+                question_number,
+                0
+            ) + 1
+            parsed_question_occurrences[question_number] = occurrence
+            section_marker = re.findall(
+                r'__SECTION_(TECHNICAL|APTITUDE)__',
+                text[:match.start()]
+            )
+            section = (
+                "Aptitude"
+                if section_marker and section_marker[-1] == "APTITUDE"
+                else "Technical"
+            )
+            question_text = clean_pdf_text(option_match.group(1))
+
+            options = [
+                clean_pdf_text(option_match.group(i))
+                for i in range(2, 6)
+            ]
+
+            question = {
+                "id": len(questions) + 1,
+                "question": question_text,
+                "options": options,
+                "section": section,
+                "answer": options[0]  # Default answer if none found
+            }
+            questions.append(question)
+            parsed_question_numbers[(question_number, occurrence)] = question
+
+        for figure_question in figure_only_questions:
+            if figure_question["questionKey"] in parsed_question_numbers:
+                continue
+
+            question = {
+                "id": len(questions) + 1,
+                "question": figure_question["text"],
+                "options": figure_question["options"],
+                "section": "Aptitude",
+                "answer": figure_question["options"][0]
+            }
+            questions.append(question)
+            parsed_question_numbers[figure_question["questionKey"]] = question
+
+        try:
+            import fitz
+            from PIL import Image, ImageChops
+            import io
+
+            doc = fitz.open(file_path)
+
+            def rendered_crop_has_content(image_bytes):
+                image = Image.open(io.BytesIO(image_bytes)).convert('RGB')
+                white = Image.new('RGB', image.size, 'white')
+                diff = ImageChops.difference(image, white)
+                bbox = diff.getbbox()
+
+                if not bbox:
+                    return False
+
+                changed_pixels = 0
+
+                for pixel in diff.getdata():
+                    if pixel != (0, 0, 0):
+                        changed_pixels += 1
+
+                return changed_pixels > 150
+
+            for page_index, regions in page_visual_regions.items():
+                page = doc[page_index]
+
+                for region in regions:
+                    target_question = parsed_question_numbers.get(
+                        region["questionKey"]
+                    )
+
+                    if not target_question:
+                        continue
+
+                    clip = fitz.Rect(*region["clip"])
+                    pixmap = page.get_pixmap(
+                        matrix=fitz.Matrix(2, 2),
+                        clip=clip
+                    )
+                    image_bytes = pixmap.tobytes("png")
+
+                    if not rendered_crop_has_content(image_bytes):
+                        continue
+
+                    image_filename = f"question_{target_question['id']}.png"
+
+                    with open(os.path.join(images_dir, image_filename), 'wb') as f:
+                        f.write(image_bytes)
+
+                    target_question["image"] = f"/question-images/{image_filename}"
+
+            for figure_question in figure_only_questions:
+                target_question = parsed_question_numbers.get(
+                    figure_question["questionKey"]
+                )
+
+                if not target_question:
+                    continue
+
+                page = doc[figure_question["pageIndex"]]
+                clip = fitz.Rect(*figure_question["clip"])
+                pixmap = page.get_pixmap(
+                    matrix=fitz.Matrix(2, 2),
+                    clip=clip
+                )
+                image_bytes = pixmap.tobytes("png")
+
+                if not rendered_crop_has_content(image_bytes):
+                    continue
+
+                image_filename = f"question_{target_question['id']}.png"
+
+                with open(os.path.join(images_dir, image_filename), 'wb') as f:
+                    f.write(image_bytes)
+
+                target_question["image"] = f"/question-images/{image_filename}"
+        except Exception as e:
+            print(f"Error extracting PDF images: {e}")
+
+    except Exception as e:
+        print(f"Error parsing PDF: {e}")
+    return questions
+
+
+def parse_docx_questions(file_path):
+    questions = []
+    try:
+        doc = docx.Document(file_path)
+        text = "\n".join([para.text for para in doc.paragraphs])
+            
+        pattern = re.compile(r'(\d+)\.\s+(.*?)\na\.\s+(.*?)\nb\.\s+(.*?)\nc\.\s+(.*?)\nd\.\s+(.*?)(?=\n\d+\.|$)', re.DOTALL | re.IGNORECASE)
+        matches = pattern.findall(text)
+        
+        for index, m in enumerate(matches):
+            question = {
+                "id": index + 1,
+                "question": m[1].strip().replace('\n', ' '),
+                "options": [
+                    m[2].strip(),
+                    m[3].strip(),
+                    m[4].strip(),
+                    m[5].strip()
+                ],
+                "answer": m[2].strip()  # Default answer if none found
+            }
+            questions.append(question)
+    except Exception as e:
+        print(f"Error parsing DOCX: {e}")
+    return questions
+
+
+# ==============================
+# LOAD QUESTIONS FROM EXCEL/PDF/DOCX
+# ==============================
+
+def load_questions():
+
+    base_path = app.config['UPLOAD_FOLDER']
+    excel_path = os.path.join(base_path, 'questions.xlsx')
+    pdf_path = os.path.join(base_path, 'questions.pdf')
+    docx_path = os.path.join(base_path, 'questions.docx')
+    
+    if os.path.exists(excel_path):
+        try:
+            images_by_row = extract_question_images(excel_path)
+            df = pd.read_excel(excel_path)
+        except (PermissionError, OSError):
+            return []
+
+        questions = []
+        for index, row in df.iterrows():
+            question = {
+                "id": index + 1,
+                "question": str(row["question"]),
+                "options": [
+                    str(row["option1"]),
+                    str(row["option2"]),
+                    str(row["option3"]),
+                    str(row["option4"])
+                ],
+                "answer": str(row["answer"])
+            }
+            excel_row = index + 1
+            if excel_row in images_by_row:
+                question["image"] = f"/question-images/{images_by_row[excel_row]}"
+            questions.append(question)
+        return questions
+
+    elif os.path.exists(pdf_path):
+        return parse_pdf_questions(pdf_path)
+        
+    elif os.path.exists(docx_path):
+        return parse_docx_questions(docx_path)
+        
+    return []
+
+
+# INITIAL LOAD
+
+questions = load_questions()
+
+# ==============================
+# HOME API
+# ==============================
+
+@app.route('/')
+def home():
+
+    return "Backend Running Successfully"
+
+
+@app.route('/question-images/<path:filename>')
+def serve_question_image(filename):
+
+    return send_from_directory(
+
+        os.path.join(
+            app.config['UPLOAD_FOLDER'],
+            'question_images'
+        ),
+
+        filename
+
+    )
+
+
+# ==============================
+# LOGIN API
+# ==============================
+
+
+# LOGIN API
+
+@app.route('/login', methods=['POST'])
+def login():
+
+    data = request.json
+
+    candidate_id = data.get("candidateId")
+    email = data.get("email")
+
+    candidates_file = os.path.join(
+        app.config['UPLOAD_FOLDER'],
+        'candidates.xlsx'
+    )
+
+    # CHECK FILE EXISTS
+
+    if not os.path.exists(candidates_file):
+
+        return jsonify({
+
+            "message": "Candidates file not found"
+
+        }), 404
+
+    # READ CANDIDATES
+
+    df = pd.read_excel(candidates_file)
+
+    # VERIFY CANDIDATE
+
+    valid_candidate = df[
+
+        (df["candidateId"] == candidate_id) &
+
+        (df["email"] == email)
+
+    ]
+
+    if not valid_candidate.empty:
+
+        return jsonify({
+
+            "success": True,
+
+            "message": "Login Successful"
+
+        })
+
+    else:
+
+        return jsonify({
+
+            "success": False,
+
+            "message": "Invalid Candidate Details"
+
+        }), 401
+    
+@app.route('/login', methods=['POST'])
+
+# ==============================
+# UPLOAD QUESTIONS API
+# ==============================
+
+@app.route('/upload-questions', methods=['POST'])
+def upload_questions():
+
+    if 'file' not in request.files:
+
+        return jsonify({
+
+            "message": "No file uploaded"
+
+        }), 400
+
+    file = request.files['file']
+
+    if file.filename == '':
+
+        return jsonify({
+
+            "message": "No selected file"
+
+        }), 400
+
+    filename = secure_filename(file.filename)
+    ext = os.path.splitext(filename)[1].lower()
+    
+    if ext not in ['.xlsx', '.pdf', '.docx']:
+        return jsonify({"message": "Invalid file type. Only .xlsx, .pdf, and .docx are supported."}), 400
+
+    # Delete existing formats to avoid conflict
+    for old_ext in ['.xlsx', '.pdf', '.docx']:
+        old_path = os.path.join(app.config['UPLOAD_FOLDER'], f'questions{old_ext}')
+        if os.path.exists(old_path):
+            try:
+                os.remove(old_path)
+            except:
+                pass
+
+    save_path = os.path.join(
+        app.config['UPLOAD_FOLDER'],
+        f'questions{ext}'
+    )
+
+    file.save(save_path)
+
+    # RELOAD QUESTIONS
+
+    global questions
+
+    questions = load_questions()
+
+    return jsonify({
+
+        "message": "Questions uploaded successfully"
+
+    })
+
+# UPLOAD CANDIDATES API
+
+@app.route('/upload-candidates', methods=['POST'])
+def upload_candidates():
+
+    if 'file' not in request.files:
+
+        return jsonify({
+
+            "message": "No file uploaded"
+
+        }), 400
+
+    file = request.files['file']
+
+    save_path = os.path.join(
+
+        app.config['UPLOAD_FOLDER'],
+
+        'candidates.xlsx'
+
+    )
+
+    file.save(save_path)
+
+    return jsonify({
+
+        "message": "Candidates uploaded successfully"
+
+    })
+
+
+# ==============================
+# GET QUESTIONS API
+# ==============================
+
+@app.route('/questions', methods=['GET'])
+def get_questions():
+
+    global questions
+
+    questions = load_questions()
+
+    return jsonify(questions)
+
+
+# ==============================
+# SUBMIT TEST API
+# ==============================
+
+@app.route('/submit', methods=['POST'])
+def submit_test():
+
+    global questions
+
+    questions = load_questions()
+
+    data = request.json
+
+    answers = data['answers']
+
+    score = 0
+
+    # CHECK ANSWERS
+
+    for index, question in enumerate(questions):
+
+        correct_answer = question['answer']
+
+        user_answer = answers.get(str(index))
+
+        if user_answer == correct_answer:
+
+            score += 1
+
+    # CALCULATE PERCENTAGE
+
+    percentage = round(
+
+        (score / len(questions)) * 100,
+
+        2
+
+    ) if len(questions) > 0 else 0
+
+    # STATUS
+
+    status = (
+
+        "Shortlisted"
+
+        if percentage >= 60
+
+        else "Not Selected"
+
+    )
+
+    results_file = os.path.join(
+
+        app.config['UPLOAD_FOLDER'],
+
+        'results.xlsx'
+
+    )
+    warnings = data.get(
+        "warnings", []
+    )
+
+    new_result = pd.DataFrame([{
+
+        "name": data.get("name", ""),
+
+        "email": data.get("email", ""),
+
+        "score": score,
+
+        "total": len(questions),
+
+        "percentage": percentage,
+
+        "status": status,
+
+        "warnings": str(warnings)
+
+    }])
+
+    new_result = pd.DataFrame([{
+
+        "name": data.get("name", ""),
+
+        "email": data.get("email", ""),
+
+        "score": score,
+
+        "total": len(questions),
+
+        "percentage": percentage,
+
+        "status": status
+
+    }])
+
+    # APPEND RESULTS
+
+    if os.path.exists(results_file):
+
+        existing_results = pd.read_excel(results_file)
+
+        updated_results = pd.concat(
+
+            [existing_results, new_result],
+
+            ignore_index=True
+
+        )
+
+    else:
+
+        updated_results = new_result
+
+    # SAVE FILE
+
+    updated_results.to_excel(
+
+        results_file,
+
+        index=False
+
+    )
+
+    # RETURN RESULT
+
+    return jsonify({
+
+        "score": score,
+
+        "total": len(questions),
+
+        "percentage": percentage,
+
+        "status": status
+
+    })
+
+
+# GET RESULTS API
+
+@app.route('/results', methods=['GET'])
+def get_results():
+
+    results_file = os.path.join(
+
+        app.config['UPLOAD_FOLDER'],
+
+        'results.xlsx'
+
+    )
+
+    if not os.path.exists(results_file):
+
+        return jsonify([])
+
+    df = pd.read_excel(results_file)
+
+    results = df.to_dict(orient='records')
+
+    return jsonify(results)
+
+
+# ==============================
+# TEST SETTINGS API
+# ==============================
+
+@app.route('/test-settings', methods=['GET'])
+def get_test_settings():
+
+    settings = load_test_settings()
+
+    minutes = settings['durationMinutes']
+
+    return jsonify({
+
+        "durationMinutes": minutes,
+
+        "durationSeconds": minutes * 60
+
+    })
+
+
+@app.route('/test-settings', methods=['POST'])
+def update_test_settings():
+
+    data = request.json or {}
+
+    try:
+
+        minutes = int(data.get(
+            "durationMinutes",
+            DEFAULT_TEST_DURATION_MINUTES
+        ))
+
+    except (TypeError, ValueError):
+
+        return jsonify({
+
+            "message": "Invalid duration"
+
+        }), 400
+
+    if minutes < 1:
+
+        return jsonify({
+
+            "message": "Duration must be at least 1 minute"
+
+        }), 400
+
+    save_test_settings({"durationMinutes": minutes})
+
+    return jsonify({
+
+        "message": "Test duration updated",
+
+        "durationMinutes": minutes,
+
+        "durationSeconds": minutes * 60
+
+    })
+
+
+# ==============================
+# PROCTORING API
+# ==============================
+
+@app.route('/proctoring/event', methods=['POST'])
+def proctoring_event():
+
+    data = request.json or {}
+
+    email = data.get('email', '')
+
+    if not email:
+
+        return jsonify({"message": "Email required"}), 400
+
+    report = load_proctoring_report(email)
+
+    if not report.get('startedAt'):
+
+        report['startedAt'] = datetime.now().isoformat()
+
+    report['name'] = data.get('name', report.get('name', ''))
+
+    report['candidateId'] = data.get(
+        'candidateId',
+        report.get('candidateId', '')
+    )
+
+    event_type = data.get('type', 'unknown')
+
+    if event_type == 'camera_enabled':
+
+        report['cameraEnabled'] = True
+
+    if event_type == 'camera_disabled':
+
+        report['cameraEnabled'] = False
+
+    if event_type == 'tab_switch':
+
+        report['tabSwitchCount'] = report.get('tabSwitchCount', 0) + 1
+
+    report['events'].append({
+
+        "type": event_type,
+
+        "time": datetime.now().isoformat(),
+
+        "detail": data.get('detail', '')
+
+    })
+
+    save_proctoring_report(email, report)
+
+    return jsonify({
+
+        "success": True,
+
+        "tabSwitchCount": report['tabSwitchCount']
+
+    })
+
+
+@app.route('/proctoring/snapshot', methods=['POST'])
+def proctoring_snapshot():
+
+    email = request.form.get('email', '')
+
+    if not email:
+
+        return jsonify({"message": "Email required"}), 400
+
+    if 'snapshot' not in request.files:
+
+        return jsonify({"message": "No snapshot"}), 400
+
+    file = request.files['snapshot']
+
+    folder = proctoring_candidate_dir(email)
+
+    snapshots_dir = os.path.join(folder, 'snapshots')
+
+    filename = f"{datetime.now().strftime('%Y%m%d_%H%M%S')}.jpg"
+
+    file.save(os.path.join(snapshots_dir, filename))
+
+    report = load_proctoring_report(email)
+
+    report['name'] = request.form.get('name', report.get('name', ''))
+
+    report['candidateId'] = request.form.get(
+        'candidateId',
+        report.get('candidateId', '')
+    )
+
+    report['snapshotCount'] = report.get('snapshotCount', 0) + 1
+
+    report['cameraEnabled'] = True
+
+    if not report.get('startedAt'):
+
+        report['startedAt'] = datetime.now().isoformat()
+
+    save_proctoring_report(email, report)
+
+    return jsonify({"success": True, "filename": filename})
+
+
+@app.route('/proctoring/video', methods=['POST'])
+def proctoring_video():
+
+    email = request.form.get('email', '')
+
+    if not email:
+
+        return jsonify({"message": "Email required"}), 400
+
+    if 'video' not in request.files:
+
+        return jsonify({"message": "No video"}), 400
+
+    file = request.files['video']
+
+    folder = proctoring_candidate_dir(email)
+
+    filename = 'test_recording.webm'
+
+    file.save(os.path.join(folder, filename))
+
+    report = load_proctoring_report(email)
+
+    report['name'] = request.form.get('name', report.get('name', ''))
+
+    report['candidateId'] = request.form.get(
+        'candidateId',
+        report.get('candidateId', '')
+    )
+
+    report['hasVideo'] = True
+
+    report['videoFile'] = filename
+
+    report['cameraEnabled'] = True
+
+    if not report.get('startedAt'):
+
+        report['startedAt'] = datetime.now().isoformat()
+
+    save_proctoring_report(email, report)
+
+    return jsonify({"success": True, "filename": filename})
+
+
+@app.route('/proctoring/video', methods=['GET'])
+def get_proctoring_video():
+
+    email = request.args.get('email', '')
+
+    if not email:
+
+        return jsonify({"hasVideo": False}), 400
+
+    report = load_proctoring_report(email)
+
+    if not report.get('hasVideo'):
+
+        return jsonify({"hasVideo": False})
+
+    safe = proctoring_safe_email(email)
+
+    return jsonify({
+
+        "hasVideo": True,
+
+        "url": f"/proctoring-video/{safe}/{report.get('videoFile', 'test_recording.webm')}"
+
+    })
+
+
+@app.route('/proctoring-video/<path:folder>/<filename>')
+def serve_proctoring_video(folder, filename):
+
+    return send_from_directory(
+
+        os.path.join(PROCTORING_FOLDER, folder),
+
+        filename
+
+    )
+
+
+@app.route('/proctoring/finish', methods=['POST'])
+def proctoring_finish():
+
+    data = request.json or {}
+
+    email = data.get('email', '')
+
+    if not email:
+
+        return jsonify({"message": "Email required"}), 400
+
+    report = load_proctoring_report(email)
+
+    report['endedAt'] = datetime.now().isoformat()
+
+    save_proctoring_report(email, report)
+
+    return jsonify({"success": True})
+
+
+@app.route('/proctoring', methods=['GET'])
+def get_proctoring_reports():
+
+    reports = []
+
+    if not os.path.exists(PROCTORING_FOLDER):
+
+        return jsonify([])
+
+    for name in os.listdir(PROCTORING_FOLDER):
+
+        report_path = os.path.join(
+            PROCTORING_FOLDER,
+            name,
+            'report.json'
+        )
+
+        if os.path.exists(report_path):
+
+            with open(report_path, 'r', encoding='utf-8') as f:
+
+                reports.append(json.load(f))
+
+    return jsonify(reports)
+
+
+@app.route('/proctoring/snapshots', methods=['GET'])
+def get_proctoring_snapshots():
+
+    email = request.args.get('email', '')
+
+    if not email:
+
+        return jsonify([])
+
+    snapshots_dir = os.path.join(
+        proctoring_candidate_dir(email),
+        'snapshots'
+    )
+
+    safe = proctoring_safe_email(email)
+
+    snapshots = []
+
+    if os.path.exists(snapshots_dir):
+
+        for filename in sorted(os.listdir(snapshots_dir)):
+
+            snapshots.append({
+
+                "filename": filename,
+
+                "time": filename.replace('.jpg', ''),
+
+                "url": f"/proctoring-snapshots/{safe}/{filename}"
+
+            })
+
+    return jsonify(snapshots)
+
+
+@app.route('/proctoring-snapshots/<path:folder>/<filename>')
+def serve_proctoring_snapshot(folder, filename):
+
+    return send_from_directory(
+
+        os.path.join(PROCTORING_FOLDER, folder, 'snapshots'),
+
+        filename
+
+    )
+
+
+# ==============================
+# RUN SERVER
+# ==============================
+
+if __name__ == '__main__':
+
+    app.run(debug=True)

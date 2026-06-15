@@ -1,0 +1,70 @@
+{
+  "name": "Nayana N",
+  "email": "nayana@gmail.com",
+  "attemptId": "attempt-1779689008575-obcyra03",
+  "candidateId": "AIML011",
+  "tabSwitchCount": 1,
+  "snapshotCount": 9,
+  "hasVideo": false,
+  "videoFile": "",
+  "cameraEnabled": true,
+  "events": [
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T11:36:15.072311",
+      "detail": "Tab Switching Detected"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:36:42.585733",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:36:43.577820",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:36:46.575907",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:36:47.577947",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:36:50.584333",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:36:51.578735",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:36:54.573348",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:36:55.581652",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:36:58.580388",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:36:59.581056",
+      "detail": "Face Not Visible"
+    }
+  ],
+  "startedAt": "2026-05-25T11:36:15.034896",
+  "endedAt": null
+}

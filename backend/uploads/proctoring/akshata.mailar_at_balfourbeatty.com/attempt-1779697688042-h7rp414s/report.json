@@ -1,0 +1,85 @@
+{
+  "name": "Akshata Mailar",
+  "email": "akshata.mailar@balfourbeatty.com",
+  "attemptId": "attempt-1779697688042-h7rp414s",
+  "candidateId": "BB01",
+  "tabSwitchCount": 4,
+  "snapshotCount": 9,
+  "hasVideo": true,
+  "videoFile": "test_recording.webm",
+  "cameraEnabled": true,
+  "events": [
+    {
+      "type": "camera_enabled",
+      "time": "2026-05-25T13:58:13.421482",
+      "detail": "Camera started"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T13:58:16.744678",
+      "detail": "Tab Switching Detected"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:58:38.626836",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:58:39.620128",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:59:20.622129",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:59:21.610117",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:59:24.613103",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:59:25.610408",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:59:31.610354",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:59:32.615758",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:59:35.611198",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T14:02:22.610610",
+      "detail": "Tab Switching Detected"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T14:02:40.478373",
+      "detail": "Tab Switching Detected"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T14:02:40.859224",
+      "detail": "Tab Switching Detected"
+    }
+  ],
+  "startedAt": "2026-05-25T13:58:13.421455",
+  "endedAt": null
+}

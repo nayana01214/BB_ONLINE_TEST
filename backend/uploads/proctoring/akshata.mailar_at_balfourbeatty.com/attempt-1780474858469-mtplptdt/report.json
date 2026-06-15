@@ -1,0 +1,33 @@
+{
+  "name": "Akshata Mailar",
+  "email": "akshata.mailar@balfourbeatty.com",
+  "attemptId": "attempt-1780474858469-mtplptdt",
+  "candidateId": "BB01",
+  "tabSwitchCount": 0,
+  "snapshotCount": 2,
+  "hasVideo": false,
+  "videoFile": "",
+  "hasMobileVideo": false,
+  "mobileVideoFile": "",
+  "cameraEnabled": true,
+  "mobileCameraEnabled": false,
+  "events": [
+    {
+      "type": "camera_enabled",
+      "time": "2026-06-03T13:50:58.968574",
+      "detail": "Camera started"
+    },
+    {
+      "type": "warning",
+      "time": "2026-06-03T13:51:04.690840",
+      "detail": "Fullscreen Exited"
+    },
+    {
+      "type": "warning",
+      "time": "2026-06-03T13:51:04.853997",
+      "detail": "Fullscreen Exited"
+    }
+  ],
+  "startedAt": "2026-06-03T13:50:58.968554",
+  "endedAt": null
+}

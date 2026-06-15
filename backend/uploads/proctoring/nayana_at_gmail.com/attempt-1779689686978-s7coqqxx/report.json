@@ -1,0 +1,155 @@
+{
+  "name": "Nayana N",
+  "email": "nayana@gmail.com",
+  "attemptId": "attempt-1779689686978-s7coqqxx",
+  "candidateId": "AIML011",
+  "tabSwitchCount": 8,
+  "snapshotCount": 18,
+  "hasVideo": true,
+  "videoFile": "test_recording.webm",
+  "cameraEnabled": true,
+  "events": [
+    {
+      "type": "camera_enabled",
+      "time": "2026-05-25T11:44:49.840502",
+      "detail": "Camera started"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:44:51.242234",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:44:53.800303",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:44:57.773087",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:45:01.783435",
+      "detail": "Multiperson Detection"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T11:45:30.004320",
+      "detail": "Tab Switching Detected"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:45:33.576909",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:45:45.578985",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:45:46.574143",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:45:49.577866",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:45:50.591841",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:45:53.586230",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:45:54.574327",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:45:57.575840",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:45:58.576944",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:46:01.595491",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:46:02.586950",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:46:05.642581",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:46:06.596077",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:46:09.588928",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T11:46:10.583883",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T11:46:53.113064",
+      "detail": "Tab Switching Detected"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T11:46:55.802320",
+      "detail": "Tab Switching Detected"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T11:47:08.105887",
+      "detail": "Tab Switching Detected"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T11:47:13.874921",
+      "detail": "Tab Switching Detected"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T11:47:17.963482",
+      "detail": "Tab Switching Detected"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T11:47:31.003487",
+      "detail": "Tab Switching Detected"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T11:47:31.103343",
+      "detail": "Tab Switching Detected"
+    }
+  ],
+  "startedAt": "2026-05-25T11:44:49.840484",
+  "endedAt": null
+}

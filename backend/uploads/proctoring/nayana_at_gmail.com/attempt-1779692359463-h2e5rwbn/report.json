@@ -1,0 +1,35 @@
+{
+  "name": "Nayana N",
+  "email": "nayana@gmail.com",
+  "attemptId": "attempt-1779692359463-h2e5rwbn",
+  "candidateId": "AIML011",
+  "tabSwitchCount": 1,
+  "snapshotCount": 4,
+  "hasVideo": true,
+  "videoFile": "test_recording.webm",
+  "cameraEnabled": true,
+  "events": [
+    {
+      "type": "warning",
+      "time": "2026-05-25T12:30:28.446964",
+      "detail": "Multiperson Detection"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T12:30:34.923661",
+      "detail": "Multiperson Detection"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T12:31:17.602483",
+      "detail": "Multiperson Detection"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T12:31:25.935454",
+      "detail": "Tab Switching Detected"
+    }
+  ],
+  "startedAt": "2026-05-25T12:30:23.567591",
+  "endedAt": "2026-05-25T12:31:22.000614"
+}

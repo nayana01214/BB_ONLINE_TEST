@@ -1,0 +1,10 @@
+{
+  "durationMinutes": 74,
+  "questionLimit": 60,
+  "strictMode": true,
+  "recordVideo": true,
+  "warningLimit": 10,
+  "accessWindowEnabled": true,
+  "accessStartAt": "2026-06-15T11:50+05:30",
+  "accessWindowMinutes": 30
+}

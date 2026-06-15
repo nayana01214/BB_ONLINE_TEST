@@ -1,0 +1,70 @@
+{
+  "name": "Akshata Mailar",
+  "email": "akshata.mailar@balfourbeatty.com",
+  "attemptId": "attempt-1779697615961-zxxzebze",
+  "candidateId": "BB01",
+  "tabSwitchCount": 1,
+  "snapshotCount": 10,
+  "hasVideo": true,
+  "videoFile": "test_recording.webm",
+  "cameraEnabled": true,
+  "events": [
+    {
+      "type": "camera_enabled",
+      "time": "2026-05-25T13:56:58.978313",
+      "detail": "Camera started"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:57:00.259855",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:57:02.811831",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:57:05.827984",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:57:28.032077",
+      "detail": "Fullscreen Exited"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:57:28.213683",
+      "detail": "Fullscreen Exited"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:57:34.815316",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:57:38.830981",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:57:41.816550",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "warning",
+      "time": "2026-05-25T13:57:45.812958",
+      "detail": "Face Not Visible"
+    },
+    {
+      "type": "tab_switch",
+      "time": "2026-05-25T13:57:52.197473",
+      "detail": "Tab Switching Detected"
+    }
+  ],
+  "startedAt": "2026-05-25T13:56:58.978296",
+  "endedAt": "2026-05-25T13:58:07.588910"
+}

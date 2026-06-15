@@ -1,0 +1,20 @@
+{
+  "name": "Nayana N",
+  "email": "nayana@gmail.com",
+  "attemptId": "attempt-1779692278485-we9avcoe",
+  "candidateId": "AIML011",
+  "tabSwitchCount": 0,
+  "snapshotCount": 0,
+  "hasVideo": true,
+  "videoFile": "test_recording.webm",
+  "cameraEnabled": true,
+  "events": [
+    {
+      "type": "camera_enabled",
+      "time": "2026-05-25T12:28:01.308637",
+      "detail": "Camera started"
+    }
+  ],
+  "startedAt": "2026-05-25T12:28:01.308622",
+  "endedAt": "2026-05-25T12:28:14.321403"
+}
